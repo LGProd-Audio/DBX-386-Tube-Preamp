@@ -1,16 +1,18 @@
 # DBX 386 Tube Preamp (v2.0.0)
 
-Emulation open source (AU / VST3 / Standalone Universal Binary macOS) du preampli a lampes dbx 386.
+Open-source emulation (AU / VST3 / Standalone macOS Universal Binary) of the tube preamp and converter.
 
-## Francais
-- Solveur matriciel MNA 5x5 couple (double triode 12AU7A, equations Dempwolf C-infini).
-- Alimentation B+ 200V partagee, VCA Blackmer (PeakStopPlus), Type IV (Shape 1/2, Dither SNR2).
-- Stereo Link, mesure dBu/dBFS calibree et zoom memorise.
+## Francais - Architecture v2.0.0
+- Solveur matriciel MNA 5x5 : double triode 12AU7A (Cathode Commune + Cathode Follower) avec equations Dempwolf C-infini.
+- Analogique : rail B+ 200V partage, condensateurs non-lineaires, VCA Blackmer (PeakStopPlus), diaphonie (-78 dB).
+- Numerique Type IV : Shape 1/2, Dither TPDF/SNR2 (ordre 3), filtres Sample Rate (44.1-96 kHz), horloge AES/S/PDIF.
+- Ergonomie : Stereo Link, mesure dBu/dBFS calibree, zoom vectoriel memorise (100/125/150 %).
 
-## English
-- Coupled 5x5 MNA nodal solver (dual 12AU7A triode, Dempwolf C-infinity equations).
-- Shared 200V B+ supply, Blackmer VCA (PeakStopPlus), Type IV (Shape 1/2, SNR2 Dither).
-- Stereo Link, calibrated dBu/dBFS metering, and saved UI zoom.
+## English - Architecture v2.0.0
+- Coupled 5x5 MNA solver: dual 12AU7A triode (Common Cathode + Cathode Follower) using C-infinity Dempwolf equations.
+- Analog modeling: shared 200V B+ rail sag, nonlinear capacitors, Blackmer VCA (PeakStopPlus), crosstalk (-78 dB).
+- Digital Type IV: Shape 1/2, TPDF/3rd-order SNR2 Dither, Sample Rate filters (44.1-96 kHz), AES/S/PDIF clock jitter.
+- Workflow: smart Stereo Link, calibrated dBu/dBFS metering, saved vector UI zoom (100/125/150%).
 
 ## License
-GNU General Public License v3.0 (GPLv3).
+GNU General Public License v3.0 (GPLv3). Independent open-source project.
