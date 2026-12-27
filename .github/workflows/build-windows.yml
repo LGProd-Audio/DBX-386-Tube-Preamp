@@ -1,0 +1,35 @@
+name: Build Windows (VST3 & Standalone)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Visual Studio 2022 x64)
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Package Windows Artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist_win
+          Copy-Item -Recurse "build/DBX386_Clone_artefacts/Release/VST3/DBX 386 Tube Preamp.vst3" dist_win/
+          Copy-Item "build/DBX386_Clone_artefacts/Release/Standalone/DBX 386 Tube Preamp.exe" dist_win/
+          Copy-Item "LICENSE" dist_win/
+          Compress-Archive -Path dist_win/* -DestinationPath DBX_386_Tube_Preamp_v2.0.0_Windows_x64.zip
+
+      - name: Upload Windows ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DBX_386_Tube_Preamp_v2.0.0_Windows_x64
+          path: DBX_386_Tube_Preamp_v2.0.0_Windows_x64.zip
