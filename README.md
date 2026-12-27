@@ -1,5 +1,7 @@
 # DBX 386 Tube Preamp — v2.0.0 (Laboratory Edition)
 
+![DBX 386 Tube Preamp Interface](screenshot.png)
+
 ## Français
 
 ### Présentation du matériel d'origine
@@ -11,10 +13,9 @@ Le dbx 386 est un préamplificateur double canal pour microphone et instrument a
 * **Conversion et limitation :** Émulation du limiteur VCA Blackmer (PeakStopPlus) à détection RMS avec écrêtage doux, courbes de bande magnétique (Shape 1 & 2), mise en forme spectrale du bruit (Dither TPDF / SNR 2) et filtrage anti-repliement adapté à la fréquence d'échantillonnage (44.1 à 96 kHz).
 * **Ergonomie studio :** Liaison stéréo intelligente, affichage calibré sur 12 segments lumineux (bascule Analogique / Numérique) et sauvegarde automatique de la taille de fenêtre (100 % / 125 % / 150 %).
 
-### Installation sur macOS
-1. Téléchargez le paquet d'installation universel (compatible Intel et Apple Silicon) depuis l'onglet **Releases**.
-2. Faites un clic droit sur le fichier téléchargé et sélectionnez **Ouvrir** pour autoriser son exécution.
-3. Suivez l'assistant pour installer automatiquement les formats **AU**, **VST3** et l'application **Standalone**.
+### Installation (macOS & Windows)
+* **macOS (Universal Binary Intel & Apple Silicon) :** Téléchargez le fichier `.pkg` depuis l'onglet **Releases**, faites un clic droit > **Ouvrir** et suivez l'assistant pour installer les formats **AU**, **VST3** et **Standalone**.
+* **Windows (64-bit) :** Téléchargez l'archive `.zip` depuis l'onglet **Releases** (ou **Actions**), puis copiez `DBX 386 Tube Preamp.vst3` dans `C:\Program Files\Common Files\VST3`.
 
 ---
 
@@ -29,13 +30,12 @@ The dbx 386 is a 1U rackmount dual-channel microphone and instrument preamplifie
 * **Conversion & Limiting:** Physical emulation of the Blackmer VCA limiter (PeakStopPlus) with RMS detection and soft clipping, magnetic tape saturation curves (Shape 1 & 2), 3rd-order noise shaping (TPDF / SNR 2 Dither), and selectable sample-rate anti-aliasing filters (44.1 to 96 kHz).
 * **Studio Workflow:** Smart stereo linking, calibrated 12-segment metering (Analog / Digital toggle), and persistent window scaling (100% / 125% / 150%).
 
-### macOS Installation
-1. Download the universal installer package (supporting both Intel and Apple Silicon Macs) from the **Releases** tab.
-2. Right-click the downloaded file and choose **Open** to bypass the initial security prompt.
-3. Follow the installer steps to deploy the **AU**, **VST3**, and **Standalone** versions.
+### Installation (macOS & Windows)
+* **macOS (Universal Binary Intel & Apple Silicon):** Download the `.pkg` installer from the **Releases** tab, right-click > **Open**, and follow the wizard to install the **AU**, **VST3**, and **Standalone** versions.
+* **Windows (64-bit):** Download the `.zip` archive from the **Releases** (or **Actions**) tab, and copy `DBX 386 Tube Preamp.vst3` into `C:\Program Files\Common Files\VST3`.
 
 ---
 
 ### Licence / License
-Ce projet indépendant est distribué sous licence **GNU General Public License v3.0 (GPLv3)**.
+Ce projet indépendant est distribué sous licence **GNU General Public License v3.0 (GPLv3)**.  
 This independent open-source project is licensed under the **GNU General Public License v3.0 (GPLv3)**.
