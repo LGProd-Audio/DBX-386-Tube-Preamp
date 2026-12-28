@@ -1,11 +1,6 @@
 /*
- * DBX 386 Tube Preamp - Open Source Audio Plugin (v2.0.0 Laboratory Edition)
- * Copyright (C) 2026
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * DBX 386 Tube Preamp - Open Source Audio Plugin (v2.0.1 CPU Optimized)
+ * Copyright (C) 2026 - GNU General Public License v3.0 (GPLv3)
  */
 
 #pragma once
@@ -14,7 +9,6 @@
 #include <random>
 #include <array>
 
-// Alimentation haute tension B+ (200V) partagee entre les deux canaux
 struct SharedPowerSupply {
     double Vb_dynamic = 200.0;
     double psuAlpha = 0.001;
@@ -27,64 +21,82 @@ struct SharedPowerSupply {
         Vb_dynamic = 200.0;
     }
 
-    void update(double totalAnodeCurrentAmps) {
-        double Vb_target = 200.0 - (totalAnodeCurrentAmps * R_psu);
-        Vb_target = juce::jlimit(165.0, 200.0, Vb_target);
+    inline void update(double totalAnodeCurrentAmps) {
+        double Vb_target = juce::jlimit(165.0, 200.0, 200.0 - (totalAnodeCurrentAmps * R_psu));
         Vb_dynamic += psuAlpha * (Vb_target - Vb_dynamic);
     }
 };
 
-// Equations physiques de Dempwolf & Zolzer (C-infini) calibrees pour la triode 12AU7A / ECC82
 struct Dempwolf12AU7 {
-    // Parametres physiques exacts 12AU7A (mu = 20.0, Ex = 1.35)
-    static constexpr double G   = 1.18e-3;  // Perveance (A / V^1.35)
-    static constexpr double mu  = 20.0;     // Facteur d'amplification
-    static constexpr double Ex  = 1.35;     // Exposant de Child-Langmuir
-    static constexpr double Cg  = 2.2;      // Courbure douce au cut-off (C-infini)
-    static constexpr double Gg  = 5.5e-5;   // Conductance de grille
-    static constexpr double Cgg = 14.0;     // Courbure douce conduction de grille
-    static constexpr double Vg0 = 0.28;     // Potentiel de contact grille-cathode (V)
+    static constexpr double G   = 1.18e-3;
+    static constexpr double mu  = 20.0;
+    static constexpr double Ex  = 1.35;
+    static constexpr double Cg  = 2.2;
+    static constexpr double invCg = 1.0 / 2.2;
+    static constexpr double Gg  = 5.5e-5;
+    static constexpr double Cgg = 14.0;
+    static constexpr double invCgg = 1.0 / 14.0;
+    static constexpr double Vg0 = 0.28;
 
-    static inline void evalAnode(double Vgk, double Vpk, double muScale,
+    static inline void evalAnode(double Vgk, double Vpk, double invMuEff,
                                  double& Ip, double& gm, double& gp) {
-        double vpkSafe = std::max(0.0, Vpk);
-        double u = Cg * (vpkSafe / (mu * muScale) + Vgk);
-        double softU = (u > 30.0) ? u : (u < -30.0 ? std::exp(u) : std::log1p(std::exp(u)));
-        double sigU  = 1.0 / (1.0 + std::exp(juce::jlimit(-40.0, 40.0, -u)));
+        double vpkSafe = (Vpk > 0.0) ? Vpk : 0.0;
+        double u = Cg * (vpkSafe * invMuEff + Vgk);
 
-        double base = softU / Cg;
-        if (base > 1.0e-12) {
-            double powTerm = std::pow(base, Ex - 1.0);
-            Ip = G * powTerm * base;
-            double dIp_dBase = G * Ex * powTerm * sigU;
-            gm = dIp_dBase;
-            gp = dIp_dBase / (mu * muScale);
+        double softU, sigU;
+        if (u > 25.0) {
+            softU = u;
+            sigU  = 1.0;
+        } else if (u < -25.0) {
+            double e = (u < -40.0) ? 0.0 : std::exp(u);
+            softU = e;
+            sigU  = e;
         } else {
-            Ip = 0.0;
-            gm = 0.0;
-            gp = 0.0;
+            double e = std::exp(u);
+            softU = std::log1p(e);
+            sigU  = e / (1.0 + e);
+        }
+
+        double base = softU * invCg;
+        if (base > 1.0e-11) {
+            double powTerm = std::pow(base, 0.35);
+            Ip = G * powTerm * base;
+            double dIp_dBase = (G * Ex) * powTerm * sigU;
+            gm = dIp_dBase;
+            gp = dIp_dBase * invMuEff;
+        } else {
+            Ip = 0.0; gm = 0.0; gp = 0.0;
         }
     }
 
     static inline void evalGrid(double Vgk, double& Ig, double& gg) {
         double u = Cgg * (Vgk - Vg0);
-        double softU = (u > 30.0) ? u : (u < -30.0 ? std::exp(u) : std::log1p(std::exp(u)));
-        double sigU  = 1.0 / (1.0 + std::exp(juce::jlimit(-40.0, 40.0, -u)));
+        if (u < -20.0) {
+            Ig = 0.0; gg = 0.0;
+            return;
+        }
+        double softU, sigU;
+        if (u > 25.0) {
+            softU = u;
+            sigU  = 1.0;
+        } else {
+            double e = std::exp(u);
+            softU = std::log1p(e);
+            sigU  = e / (1.0 + e);
+        }
 
-        double base = softU / Cgg;
-        if (base > 1.0e-12) {
+        double base = softU * invCgg;
+        if (base > 1.0e-11) {
             double powTerm = std::pow(base, 0.35);
             Ig = Gg * powTerm * base;
-            gg = Gg * 1.35 * powTerm * sigU;
+            gg = (Gg * 1.35) * powTerm * sigU;
         } else {
-            Ig = 0.0;
-            gg = 0.0;
+            Ig = 0.0; gg = 0.0;
         }
     }
 };
 
-// Solveur Matriciel MNA / DK-Method de la double triode 12AU7 couplee (Stabilise)
-// Noeuds : 0 = Vg1, 1 = Vk1, 2 = Vp1, 3 = Vg2, 4 = Vk2
+
 class CoupledDualTriodeMNA {
 public:
     void prepare(double oversampledRate, int channelIndex) {
@@ -115,57 +127,51 @@ public:
     }
 
     void reset() {
-        // 1. Calcul du point de repos DC exact (sans condensateurs)
         V = { 0.0, 2.38, 106.8, 96.0, 101.6 };
         VoutNode = 0.0;
-        ICk1 = 0.0;
-        ICc12 = 0.0;
-        ICcout = 0.0;
-        millerState = 0.0;
-        dcX1 = 0.0;
-        dcY1 = 0.0;
+        ICk1 = ICc12 = ICcout = 0.0;
+        millerState = dcX1 = dcY1 = 0.0;
         lastTotalCurrent = 0.005;
+        lastDriveNorm = -1.0f;
 
-        // 2. Stabilisation silencieuse rapide (sans capacites de liaison) pour trouver V[1..4] exacts
-        double savedGCk1 = GCk1, savedGCc12 = GCc12, savedGCcout = GCcout;
-        GCk1 = 0.0; GCc12 = 0.0; GCcout = 0.0;
-        for (int i = 0; i < 16; ++i) {
-            solveStep(0.0, 200.0, 1.0, 0.99, false);
-        }
-        GCk1 = savedGCk1; GCc12 = savedGCc12; GCcout = savedGCcout;
+        double s1 = GCk1, s2 = GCc12, s3 = GCcout;
+        GCk1 = GCc12 = GCcout = 0.0;
+        for (int i = 0; i < 12; ++i)
+            solveStep(0.0, 200.0, 1.0 / 20.0, 1.0 / 19.8, false);
+        GCk1 = s1; GCc12 = s2; GCcout = s3;
 
-        // 3. Initialisation des courants compagnons a l equilibre exact (0V de transitoire !)
         VoutNode = 0.0;
         ICk1   = -GCk1 * V[1];
         ICc12  = -GCc12 * (V[2] - V[3]);
         ICcout = -GCcout * (V[4] - VoutNode);
-        millerState = 0.0;
-        dcX1 = 0.0;
-        dcY1 = 0.0;
     }
 
     inline float processSample(float inputVolts, float driveNorm, double Vb) {
-        thermalPhase += 0.95 * T;
-        if (thermalPhase > 6.2831853) thermalPhase -= 6.2831853;
-        double drift = 0.003 * std::sin(thermalPhase);
-        double m1 = muTol1 * (1.0 + drift);
-        double m2 = muTol2 * (1.0 - drift * 0.7);
+        if ((++sampleCounter & 15) == 0) {
+            thermalPhase += 0.95 * T * 16.0;
+            if (thermalPhase > 6.2831853) thermalPhase -= 6.2831853;
+            double drift = 0.003 * std::sin(thermalPhase);
+            cachedInvMu1 = 1.0 / (Dempwolf12AU7::mu * muTol1 * (1.0 + drift));
+            cachedInvMu2 = 1.0 / (Dempwolf12AU7::mu * muTol2 * (1.0 - drift * 0.7));
+        }
 
-        double curvedDrive = std::pow((double)driveNorm, 1.65);
-        double Vin = (double)inputVolts * std::pow(10.0, (curvedDrive * 30.0) / 20.0);
+        if (driveNorm != lastDriveNorm) {
+            lastDriveNorm = driveNorm;
+            cachedCurvedDrive = std::pow((double)driveNorm, 1.65);
+            cachedDriveGain   = std::pow(10.0, (cachedCurvedDrive * 30.0) / 20.0);
+            cachedMillerCoeff = 0.055 + 0.13 * cachedCurvedDrive;
+            cachedNormFactor  = -1.0 / (8.20 * (1.0 + cachedCurvedDrive * 1.42));
+        }
 
-        solveStep(Vin, Vb, m1, m2, true);
+        double Vin = (double)inputVolts * cachedDriveGain;
+        solveStep(Vin, Vb, cachedInvMu1, cachedInvMu2, true);
 
-        // Filtre bloqueur de composante continue (DC Blocker 5 Hz)
         double acOut = 0.9997 * (dcY1 + VoutNode - dcX1);
         dcX1 = VoutNode;
         dcY1 = acOut;
 
-        // Effet Miller dynamique (capacite parasite grille-plaque Cgp)
-        double millerCoeff = 0.055 + 0.13 * curvedDrive;
-        millerState += millerCoeff * (acOut - millerState);
-
-        double normalized = (-millerState / 8.20) / (1.0 + curvedDrive * 1.42);
+        millerState += cachedMillerCoeff * (acOut - millerState);
+        double normalized = millerState * cachedNormFactor;
 
         if (!std::isfinite(normalized)) {
             reset();
@@ -174,7 +180,25 @@ public:
         return (float)normalized;
     }
 
-    void solveStep(double Vin, double Vb, double m1, double m2, bool updateCaps) {
+    double getAnodeCurrent() const { return lastTotalCurrent; }
+private:
+    double fs = 176400.0, T = 1.0 / 176400.0;
+    double muTol1 = 1.0, muTol2 = 0.99, thermalPhase = 0.0;
+    double cachedInvMu1 = 0.05, cachedInvMu2 = 0.0505;
+    float lastDriveNorm = -1.0f;
+    double cachedCurvedDrive = 0.0, cachedDriveGain = 1.0, cachedMillerCoeff = 0.055, cachedNormFactor = -1.0 / 8.20;
+    uint32_t sampleCounter = 0;
+
+    double Gg1 = 0, Gk1 = 0, Ga1 = 0, Gg2 = 0, Gk2 = 0, Gload = 0;
+    double GCk1 = 0, GCc12 = 0, GCcout = 0;
+
+    std::array<double, 5> V { 0.0, 2.38, 106.8, 96.0, 101.6 };
+    double VoutNode = 0.0;
+    double ICk1 = 0, ICc12 = 0, ICcout = 0;
+    double millerState = 0.0, dcX1 = 0.0, dcY1 = 0.0;
+    double lastTotalCurrent = 0.005;
+
+    inline void solveStep(double Vin, double Vb, double invMu1, double invMu2, bool updateCaps) {
         constexpr double Vbias2 = 96.0;
 
         double hCk1  = GCk1 * V[1] + ICk1;
@@ -183,65 +207,87 @@ public:
 
         double Ip1 = 0.0, Ip2 = 0.0;
 
-        for (int iter = 0; iter < 6; ++iter) {
+        for (int iter = 0; iter < 5; ++iter) {
             double Vgk1 = V[0] - V[1];
             double Vpk1 = V[2] - V[1];
             double Vgk2 = V[3] - V[4];
             double Vpk2 = Vb - V[4];
 
             double gm1, gp1, Ig1, gg1;
-            Dempwolf12AU7::evalAnode(Vgk1, Vpk1, m1, Ip1, gm1, gp1);
+            Dempwolf12AU7::evalAnode(Vgk1, Vpk1, invMu1, Ip1, gm1, gp1);
             Dempwolf12AU7::evalGrid(Vgk1, Ig1, gg1);
 
             double gm2, gp2, Ig2, gg2;
-            Dempwolf12AU7::evalAnode(Vgk2, Vpk2, m2, Ip2, gm2, gp2);
+            Dempwolf12AU7::evalAnode(Vgk2, Vpk2, invMu2, Ip2, gm2, gp2);
             Dempwolf12AU7::evalGrid(Vgk2, Ig2, gg2);
 
             double vCapOut = V[4] - VoutNode;
             double GCcoutEff = GCcout * (1.0 + 0.0012 * std::abs(vCapOut));
-            double GoutSeries = (GCcoutEff + Gload > 1.0e-12) ? (GCcoutEff * Gload) / (GCcoutEff + Gload) : Gload;
-            double hScale = (GCcoutEff + Gload > 1.0e-12) ? (Gload / (GCcoutEff + Gload)) : 0.0;
+            double denomOut = GCcoutEff + Gload;
+            double GoutSeries = (denomOut > 1.0e-12) ? (GCcoutEff * Gload) / denomOut : Gload;
+            double hScale     = (denomOut > 1.0e-12) ? (Gload / denomOut) : 0.0;
 
-            double F[5];
-            F[0] = Gg1 * (V[0] - Vin) + Ig1;
-            F[1] = Gk1 * V[1] - Ip1 - Ig1 + (GCk1 * V[1] - hCk1);
-            F[2] = Ga1 * (V[2] - Vb) + Ip1 + (GCc12 * (V[2] - V[3]) - hCc12);
-            F[3] = Gg2 * (V[3] - Vbias2) + Ig2 - (GCc12 * (V[2] - V[3]) - hCc12);
-            F[4] = Gk2 * V[4] - Ip2 - Ig2 + GoutSeries * V[4] - hScale * hCout;
+            double iCc12 = GCc12 * (V[2] - V[3]) - hCc12;
 
-            double J[5][5] = { {0} };
-            J[0][0] = Gg1 + gg1;
-            J[0][1] = -gg1;
+            double f0 = Gg1 * (V[0] - Vin) + Ig1;
+            double f1 = Gk1 * V[1] - Ip1 - Ig1 + (GCk1 * V[1] - hCk1);
+            double f2 = Ga1 * (V[2] - Vb) + Ip1 + iCc12;
+            double f3 = Gg2 * (V[3] - Vbias2) + Ig2 - iCc12;
+            double f4 = Gk2 * V[4] - Ip2 - Ig2 + GoutSeries * V[4] - hScale * hCout;
 
-            J[1][0] = -gm1 - gg1;
-            J[1][1] = Gk1 + gm1 + gp1 + gg1 + GCk1;
-            J[1][2] = -gp1;
+            double j00 = Gg1 + gg1;
+            double j01 = -gg1;
 
-            J[2][0] = gm1;
-            J[2][1] = -gm1 - gp1;
-            J[2][2] = Ga1 + gp1 + GCc12;
-            J[2][3] = -GCc12;
+            double j10 = -gm1 - gg1;
+            double j11 = Gk1 + gm1 + gp1 + gg1 + GCk1;
+            double j12 = -gp1;
 
-            J[3][2] = -GCc12;
-            J[3][3] = Gg2 + gg2 + GCc12;
-            J[3][4] = -gg2;
+            double j20 = gm1;
+            double j21 = -gm1 - gp1;
+            double j22 = Ga1 + gp1 + GCc12;
+            double j23 = -GCc12;
 
-            J[4][3] = -gm2 - gg2;
-            J[4][4] = Gk2 + gm2 + gp2 + gg2 + GoutSeries;
+            double j32 = -GCc12;
+            double j33 = Gg2 + gg2 + GCc12;
+            double j34 = -gg2;
 
-            double dV[5];
-            solveLinear5x5(J, F, dV);
+            double j43 = -gm2 - gg2;
+            double j44 = Gk2 + gm2 + gp2 + gg2 + GoutSeries;
 
-            double maxStep = 0.0;
-            for (int n = 0; n < 5; ++n) {
-                double step = juce::jlimit(-20.0, 20.0, dV[n]);
-                V[n] -= step;
-                maxStep = std::max(maxStep, std::abs(step));
-            }
-            V[2] = juce::jlimit(1.0, Vb, V[2]);
-            V[4] = juce::jlimit(1.0, Vb, V[4]);
+            double m10 = j10 / j00;
+            j11 -= m10 * j01;
+            f1  -= m10 * f0;
 
-            if (maxStep < 1.0e-6) break;
+            double m20 = j20 / j00;
+            double j21_e = j21 - m20 * j01;
+            f2  -= m20 * f0;
+
+            double m21 = j21_e / j11;
+            j22 -= m21 * j12;
+            f2  -= m21 * f1;
+
+            double m32 = j32 / j22;
+            j33 -= m32 * j23;
+            f3  -= m32 * f2;
+
+            double m43 = j43 / j33;
+            j44 -= m43 * j34;
+            f4  -= m43 * f3;
+
+            double d4 = f4 / j44;
+            double d3 = (f3 - j34 * d4) / j33;
+            double d2 = (f2 - j23 * d3) / j22;
+            double d1 = (f1 - j12 * d2) / j11;
+            double d0 = (f0 - j01 * d1) / j00;
+
+            V[0] -= juce::jlimit(-20.0, 20.0, d0);
+            V[1] -= juce::jlimit(-20.0, 20.0, d1);
+            V[2]  = juce::jlimit(1.0, Vb, V[2] - juce::jlimit(-20.0, 20.0, d2));
+            V[3] -= juce::jlimit(-20.0, 20.0, d3);
+            V[4]  = juce::jlimit(1.0, Vb, V[4] - juce::jlimit(-20.0, 20.0, d4));
+
+            if (std::abs(d0) + std::abs(d1) + std::abs(d2) + std::abs(d3) + std::abs(d4) < 1.0e-5)
+                break;
         }
 
         if (updateCaps) {
@@ -256,49 +302,8 @@ public:
 
         lastTotalCurrent = Ip1 + Ip2;
     }
-
-    double getAnodeCurrent() const { return lastTotalCurrent; }
-
-private:
-    double fs = 176400.0, T = 1.0 / 176400.0;
-    double muTol1 = 1.0, muTol2 = 0.99, thermalPhase = 0.0;
-    double Gg1 = 0, Gk1 = 0, Ga1 = 0, Gg2 = 0, Gk2 = 0, Gload = 0;
-    double GCk1 = 0, GCc12 = 0, GCcout = 0;
-
-    std::array<double, 5> V { 0.0, 2.38, 106.8, 96.0, 101.6 };
-    double VoutNode = 0.0;
-    double ICk1 = 0, ICc12 = 0, ICcout = 0;
-    double millerState = 0.0, dcX1 = 0.0, dcY1 = 0.0;
-    double lastTotalCurrent = 0.005;
-
-    static inline void solveLinear5x5(double A[5][5], const double b[5], double x[5]) {
-        double M[5][6];
-        for (int i = 0; i < 5; ++i) {
-            for (int j = 0; j < 5; ++j) M[i][j] = A[i][j];
-            M[i][5] = b[i];
-        }
-        for (int i = 0; i < 5; ++i) {
-            int maxRow = i;
-            for (int k = i + 1; k < 5; ++k)
-                if (std::abs(M[k][i]) > std::abs(M[maxRow][i])) maxRow = k;
-            for (int k = i; k < 6; ++k) std::swap(M[i][k], M[maxRow][k]);
-
-            double piv = (std::abs(M[i][i]) < 1.0e-12) ? 1.0e-12 : M[i][i];
-            for (int k = i + 1; k < 5; ++k) {
-                double f = M[k][i] / piv;
-                for (int j = i; j < 6; ++j) M[k][j] -= f * M[i][j];
-            }
-        }
-        for (int i = 4; i >= 0; --i) {
-            double sum = M[i][5];
-            for (int j = i + 1; j < 5; ++j) sum -= M[i][j] * x[j];
-            double piv = (std::abs(M[i][i]) < 1.0e-12) ? 1.0e-12 : M[i][i];
-            x[i] = sum / piv;
-        }
-    }
 };
 
-// Cellule VCA analogique dbx Blackmer (Loi d'Ebers-Moll + Detecteur RMS logarithmique)
 class BlackmerVCAPeakStop {
 public:
     void prepare(double sampleRate) {
@@ -313,13 +318,11 @@ public:
         float xSq = x * x;
         float coeff = (xSq > rmsSqState) ? rmsAttack : rmsRelease;
         rmsSqState = coeff * rmsSqState + (1.0f - coeff) * xSq;
-        float rmsVal = std::sqrt(rmsSqState + 1.0e-12f);
 
-        constexpr float threshRms = 0.56f;
-        if (rmsVal > threshRms) {
-            float overDb = 20.0f * std::log10(rmsVal / threshRms);
-            float gainRedDb = overDb * 0.55f;
-            x *= std::pow(10.0f, -gainRedDb / 20.0f);
+        constexpr float threshSq = 0.56f * 0.56f;
+        if (rmsSqState > threshSq) {
+            float ratioSq = threshSq / rmsSqState;
+            x *= std::pow(ratioSq, 0.275f);
         }
 
         constexpr float diodeKnee = 0.86f;
@@ -328,8 +331,9 @@ public:
 
         float sign = (x > 0.0f) ? 1.0f : -1.0f;
         float excess = ax - diodeKnee;
-        float margin = 1.0f - diodeKnee;
-        return sign * (diodeKnee + margin * std::tanh(excess / margin));
+        constexpr float margin = 1.0f - diodeKnee;
+        constexpr float invMargin = 1.0f / margin;
+        return sign * (diodeKnee + margin * std::tanh(excess * invMargin));
     }
 
 private:
