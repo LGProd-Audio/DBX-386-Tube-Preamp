@@ -237,7 +237,7 @@ void DBXMainPanel::paint(juce::Graphics& g) {
 
     g.setColour(juce::Colours::grey);
     g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-    g.drawText("dbx 386  |  v2.0.0 LAB", 12, 0, 140, topBarHeight, juce::Justification::centredLeft);
+    g.drawText("dbx 386  |  v2.0.1 LAB", 12, 0, 140, topBarHeight, juce::Justification::centredLeft);
     g.drawText("UI SCALE:", baseWidth - 215, 0, 65, topBarHeight, juce::Justification::centredRight);
 
     const int yOff = topBarHeight;
