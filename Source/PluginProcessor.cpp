@@ -75,19 +75,22 @@ void DBX386AudioProcessor::parameterChanged(const juce::String& parameterID, flo
 juce::AudioProcessorValueTreeState::ParameterLayout DBX386AudioProcessor::createParameterLayout() {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    params.push_back(std::make_unique<juce::AudioParameterBool>("STEREO_LINK", "Stereo Link", false));
+    auto metaBool  = juce::AudioParameterBoolAttributes().withMeta(true);
+    auto metaFloat = juce::AudioParameterFloatAttributes().withMeta(true);
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>("STEREO_LINK", "Stereo Link", false, metaBool));
 
     for (int ch = 1; ch <= 2; ++ch) {
         juce::String p = "CH" + juce::String(ch) + "_";
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "LINE", "Line", false));
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "DRIVE", "Drive", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.30f));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "48V", "+48V", true));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "PAD", "20dB Pad", false));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "PHASE", "Phase", false));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "LOWCUT", "Low Cut", false));
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "ANALOG_OUT", "Analog Out", juce::NormalisableRange<float>(-15.0f, 15.0f, 0.1f), 0.0f));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "METER", "Meter Mode", true));
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "DIGITAL_OUT", "Digital Out", juce::NormalisableRange<float>(-15.0f, 15.0f, 0.1f), 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "LINE", "Line", false, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "DRIVE", "Drive", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.30f, metaFloat));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "48V", "+48V", true, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "PAD", "20dB Pad", false, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "PHASE", "Phase", false, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "LOWCUT", "Low Cut", false, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "ANALOG_OUT", "Analog Out", juce::NormalisableRange<float>(-15.0f, 15.0f, 0.1f), 0.0f, metaFloat));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(p + "METER", "Meter Mode", true, metaBool));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(p + "DIGITAL_OUT", "Digital Out", juce::NormalisableRange<float>(-15.0f, 15.0f, 0.1f), 0.0f, metaFloat));
     }
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>("DITHER", "Dither", juce::StringArray{"None", "TPDF", "SNR 2"}, 2));
