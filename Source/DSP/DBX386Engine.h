@@ -33,10 +33,10 @@ struct Dempwolf12AU7 {
     static constexpr double Ex  = 1.35;
     static constexpr double Cg  = 2.2;
     static constexpr double invCg = 1.0 / 2.2;
-    static constexpr double Gg  = 5.5e-5;
+    static constexpr double Gg  = 1.8e-4;
     static constexpr double Cgg = 14.0;
     static constexpr double invCgg = 1.0 / 14.0;
-    static constexpr double Vg0 = 0.28;
+    static constexpr double Vg0 = -0.35;
 
     static inline void evalAnode(double Vgk, double Vpk, double invMuEff,
                                  double& Ip, double& gm, double& gp) {
@@ -157,10 +157,12 @@ public:
 
         if (driveNorm != lastDriveNorm) {
             lastDriveNorm = driveNorm;
-            cachedCurvedDrive = std::pow((double)driveNorm, 1.65);
-            cachedDriveGain   = std::pow(10.0, (cachedCurvedDrive * 30.0) / 20.0);
-            cachedMillerCoeff = 0.055 + 0.13 * cachedCurvedDrive;
-            cachedNormFactor  = -1.0 / (8.20 * (1.0 + cachedCurvedDrive * 1.42));
+            // Course musicale : -6 dB a 0%, 0 dB a 25%, jusqu a +24 dB de gain et saturation lampe a 100%
+            cachedCurvedDrive = std::pow((double)driveNorm, 1.35);
+            double gainDb     = -6.0 + (cachedCurvedDrive * 30.0);
+            cachedDriveGain   = std::pow(10.0, gainDb / 20.0);
+            cachedMillerCoeff = 0.045 + 0.16 * cachedCurvedDrive;
+            cachedNormFactor  = -1.0 / 13.2;
         }
 
         double Vin = (double)inputVolts * cachedDriveGain;
@@ -319,13 +321,13 @@ public:
         float coeff = (xSq > rmsSqState) ? rmsAttack : rmsRelease;
         rmsSqState = coeff * rmsSqState + (1.0f - coeff) * xSq;
 
-        constexpr float threshSq = 0.56f * 0.56f;
+        constexpr float threshSq = 0.84f * 0.84f;
         if (rmsSqState > threshSq) {
             float ratioSq = threshSq / rmsSqState;
             x *= std::pow(ratioSq, 0.275f);
         }
 
-        constexpr float diodeKnee = 0.86f;
+        constexpr float diodeKnee = 0.92f;
         float ax = std::abs(x);
         if (ax <= diodeKnee) return x;
 
@@ -436,7 +438,8 @@ public:
         juce::dsp::AudioBlock<float> osBlock = oversampling.processSamplesUp(block);
         auto* osSamples = osBlock.getChannelPointer(0);
         const size_t osSamplesCount = osBlock.getNumSamples();
-        float drive = driveSmoothed.getNextValue();
+        driveSmoothed.skip((int)numSamples);
+        float drive = driveSmoothed.getCurrentValue();
         double vb = (sharedPSU != nullptr) ? sharedPSU->Vb_dynamic : 200.0;
 
         for (size_t i = 0; i < osSamplesCount; ++i) {
